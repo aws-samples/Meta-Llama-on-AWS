@@ -13,11 +13,9 @@ logger = logging.getLogger(MCP_SERVER_NAME)
 
 load_dotenv()
 
-deps = ["finnhub-python", "python-dotenv"]
-
 finnhub_client = Client(api_key=os.getenv("FINNHUB_API_KEY"))
 
-mcp = FastMCP(MCP_SERVER_NAME, dependencies=deps)
+mcp = FastMCP(MCP_SERVER_NAME)
 
 
 @mcp.tool(name="list_news", description="List all latest market news")

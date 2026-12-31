@@ -20,7 +20,7 @@ tokenizer = AutoTokenizer.from_pretrained(merged_model_path)
 model = Llama4ForConditionalGeneration.from_pretrained(
                     merged_model_path,
                     device_map="auto",
-                    torch_dtype=torch.bfloat16,
+                    dtype=torch.bfloat16,
                 )
 
 

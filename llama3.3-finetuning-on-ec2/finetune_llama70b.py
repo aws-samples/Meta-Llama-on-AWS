@@ -4,8 +4,8 @@ import os
 import random
 import torch
 from datasets import load_dataset
-from transformers import AutoTokenizer, TrainingArguments
-from trl.commands.cli_utils import  TrlParser
+from transformers import AutoTokenizer
+from trl import TrlParser
 from transformers import (
     AutoModelForCausalLM,
     AutoTokenizer,
@@ -14,7 +14,7 @@ from transformers import (
 
 )
 from peft import LoraConfig
-from trl import SFTTrainer
+from trl import SFTConfig, SFTTrainer
 
 @dataclass
 class ScriptArguments:
@@ -78,7 +78,7 @@ def training_function(script_args, training_args):
         script_args.model_id,
         quantization_config=quantization_config,
         attn_implementation="sdpa", 
-        torch_dtype=quant_storage_dtype,
+        dtype=quant_storage_dtype,
         use_cache=False if training_args.gradient_checkpointing else True,  # this is needed for gradient checkpointing
     )
     
@@ -102,20 +102,16 @@ def training_function(script_args, training_args):
     ################
     # Training
     ################
+    training_args.max_length = script_args.max_seq_length
+    training_args.dataset_text_field = "text"
+    training_args.packing = True
     trainer = SFTTrainer(
         model=model,
         args=training_args,
         train_dataset=train_dataset,
-        dataset_text_field="text",
         eval_dataset=test_dataset,
         peft_config=peft_config,
-        max_seq_length=script_args.max_seq_length,
-        tokenizer=tokenizer,
-        packing=True,
-        dataset_kwargs={
-            "add_special_tokens": False,  
-            "append_concat_token": False,  
-        },
+        processing_class=tokenizer,
     )
     if trainer.accelerator.is_main_process:
         trainer.model.print_trainable_parameters()
@@ -136,7 +132,7 @@ def training_function(script_args, training_args):
     trainer.save_model()
     
 if __name__ == "__main__":
-    parser = TrlParser((ScriptArguments, TrainingArguments))
+    parser = TrlParser((ScriptArguments, SFTConfig))
     script_args, training_args = parser.parse_args_and_config()    
     
     # set use reentrant to False

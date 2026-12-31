@@ -20,7 +20,7 @@ def merge_and_save_model(model_id, adapter_epoch_dir, output_dir):
                     model_id,
                     attn_implementation="flex_attention",
                     device_map="auto",
-                    torch_dtype=torch.bfloat16,
+                    dtype=torch.bfloat16,
                 )
 
     peft_model = PeftModel.from_pretrained(base_model, adapter_epoch_dir)
@@ -28,7 +28,7 @@ def merge_and_save_model(model_id, adapter_epoch_dir, output_dir):
 
     os.makedirs(output_dir, exist_ok=True)
     print(f"Saving the newly created merged model to {output_dir}")
-    model.save_pretrained(output_dir, safe_serialization=True)
+    model.save_pretrained(output_dir)
     base_model.config.save_pretrained(output_dir)
     print(f"Saved the merged model to {output_dir}")
 

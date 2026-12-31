@@ -6,12 +6,12 @@ import torch
 import tarfile
 import json
 from multiprocessing import Pool
-import pkg_resources
+from importlib import metadata
 import sys
 
 from datasets import load_dataset
-from transformers import AutoTokenizer, TrainingArguments
-from trl.commands.cli_utils import TrlParser
+from transformers import AutoTokenizer
+from trl import TrlParser
 from transformers import (
     AutoModelForCausalLM,
     AutoTokenizer,
@@ -21,7 +21,7 @@ from transformers import (
 from peft import LoraConfig
 
 
-from trl import SFTTrainer
+from trl import SFTConfig, SFTTrainer
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
@@ -61,9 +61,9 @@ def print_library_versions():
     logger.info("Library versions:")
     for lib in libraries:
         try:
-            version = pkg_resources.get_distribution(lib).version
+            version = metadata.version(lib)
             logger.info(f"{lib}: {version}")
-        except pkg_resources.DistributionNotFound:
+        except metadata.PackageNotFoundError:
             logger.info(f"{lib}: Not installed")
 
 # ACCELERATE_USE_FSDP=1 FSDP_CPU_RAM_EFFICIENT_LOADING=1 torchrun --nproc_per_node=4 ./scripts/run_fsdp_qlora.py --config llama_3_70b_fsdp_qlora.yaml
@@ -117,8 +117,8 @@ def merge_and_save_model(model_id, adapter_dir, output_dir):
     os.makedirs(output_dir, exist_ok=True)
 
     print(f"Saving the newly created merged model to {output_dir}")
-    model.save_pretrained(output_dir, safe_serialization=True)
-    base_model.save_pretrained(output_dir, safe_serialization=True)
+    model.save_pretrained(output_dir)
+    base_model.save_pretrained(output_dir)
     base_model.config.save_pretrained(output_dir)    
 
     print("Model artifacts saved and packaged successfully.")
@@ -171,7 +171,7 @@ def training_function(script_args, training_args):
         script_args.model_id,
         #quantization_config=quantization_config,
         attn_implementation="flash_attention_2",
-        torch_dtype=torch_dtype,
+        dtype=torch_dtype,
         use_cache=(
             False if training_args.gradient_checkpointing else True
         ),  # this is needed for gradient checkpointing
@@ -198,20 +198,16 @@ def training_function(script_args, training_args):
     ################
     # Training
     ################
+    training_args.max_length = script_args.max_seq_length
+    training_args.dataset_text_field = "text"
+    training_args.packing = True
     trainer = SFTTrainer(
         model=model,
         args=training_args,
         train_dataset=train_dataset,
-        dataset_text_field="text",
         eval_dataset=test_dataset,
         peft_config=peft_config,
-        max_seq_length=script_args.max_seq_length,
-        tokenizer=tokenizer,
-        packing=True,
-        dataset_kwargs={
-            "add_special_tokens": False,  # We template with special tokens
-            "append_concat_token": False,  # No need to add additional separator token
-        },
+        processing_class=tokenizer,
     )
     if trainer.accelerator.is_main_process:
         trainer.model.print_trainable_parameters()
@@ -247,7 +243,7 @@ def training_function(script_args, training_args):
 
 if __name__ == "__main__":
     print_library_versions()
-    parser = TrlParser((ScriptArguments, TrainingArguments))
+    parser = TrlParser((ScriptArguments, SFTConfig))
     script_args, training_args = parser.parse_args_and_config()
 
     # set use reentrant to False

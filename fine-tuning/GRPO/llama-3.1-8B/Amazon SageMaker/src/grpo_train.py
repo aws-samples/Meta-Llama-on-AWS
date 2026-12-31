@@ -8,7 +8,7 @@ from transformers import AutoModelForCausalLM, BitsAndBytesConfig, AutoTokenizer
 from peft import LoraConfig, get_peft_model
 from sentence_transformers import SentenceTransformer, util
 from trl import GRPOConfig, GRPOTrainer
-from trl.scripts.utils import TrlParser
+from trl import TrlParser
 
 @dataclass
 class ScriptArguments:
@@ -43,7 +43,7 @@ def merge_and_save_model(model_id, adapter_dir, output_dir):
 
     os.makedirs(output_dir, exist_ok=True)
     print(f"Saving the newly created merged model to {output_dir}")
-    model.save_pretrained(output_dir, safe_serialization=True)
+    model.save_pretrained(output_dir)
     base_model.config.save_pretrained(output_dir)
     
 def format_reward(completions, **kwargs):
@@ -63,13 +63,16 @@ def accuracy_reward(completions, prompts=None, label=None,  **kwargs):
     completions = [completion[0]["content"] for completion in completions]
     rewards = []
     for prompt, completion in zip(prompts, completions):
+        # SentenceTransformer encodes text, so flatten chat-style prompts first
+        if not isinstance(prompt, str):
+            prompt = "\n".join(message["content"] for message in prompt)
         prompt_embedding = reward_model.encode(prompt)
         completion_embedding = reward_model.encode(completion)
         if len(completion_embedding) != 0:
             try:
                 similarity = util.cos_sim(prompt_embedding, completion_embedding)
                 similarity *= similarity_reward_multiplier
-                rewards.append(similarity.diagonal())
+                rewards.append(similarity.item())
             except Exception:
                 rewards.append(0.0)
         else:
@@ -129,14 +132,13 @@ def training_function(script_args, training_args):
         adam_beta1 = 0.9,
         adam_beta2 = 0.99,
         weight_decay = 0.1,
-        warmup_ratio = 0.1,
+        warmup_steps = 0.1, # values below 1 are a ratio of total steps
         lr_scheduler_type = training_args.lr_scheduler_type,
         optim = training_args.optim,
         logging_steps = 1,
         per_device_train_batch_size = training_args.per_device_train_batch_size,
         gradient_accumulation_steps = training_args.gradient_accumulation_steps, 
         num_generations = 4, # Decrease if out of memory
-        max_prompt_length = script_args.max_prompt_length,
         max_completion_length = script_args.max_seq_length - script_args.max_prompt_length,
         num_train_epochs = training_args.num_train_epochs, # Set to 1 for a full training run
         max_steps = training_args.max_steps,
