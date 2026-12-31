@@ -11,7 +11,7 @@ import logging
 
 number_of_frames_selected=15
 
-cv2.setLogLevel(0)  # Suppress OpenCV warnings
+cv2.utils.logging.setLogLevel(0)  # Suppress OpenCV warnings
 os.environ['OPENCV_LOG_LEVEL'] = 'SILENT'
 os.environ['OPENCV_FFMPEG_LOGLEVEL'] = '-8'
 logging.getLogger('boto3').setLevel(logging.WARNING)

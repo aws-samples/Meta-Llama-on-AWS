@@ -220,14 +220,15 @@ def reset_conversation():
     agent = None
     return "Analysis system reset. Ready for new analysis."
 
+CUSTOM_CSS = """
+.container {
+    max-width: 1200px;
+    margin: auto;
+}
+"""
+
 # Create Gradio interface
 with gr.Blocks(
-    css="""
-    .container {
-        max-width: 1200px;
-        margin: auto;
-    }
-    """,
     title="Financial Analysis MCP - Agents as Tools"
 ) as demo:
     
@@ -262,7 +263,7 @@ with gr.Blocks(
                     label="Financial Analysis Summary",
                     lines=15,
                     max_lines=25,
-                    show_copy_button=True,
+                    buttons=["copy"],
                     container=True
                 )
                 
@@ -402,10 +403,11 @@ if __name__ == "__main__":
         # Launch the Gradio app
         demo.queue()
         demo.launch(
-            share=True,
-            server_name="0.0.0.0",
+            share=False,
+            server_name="127.0.0.1",
             server_port=7860,
-            show_error=True
+            show_error=True,
+            css=CUSTOM_CSS
         )
         
     except KeyboardInterrupt:

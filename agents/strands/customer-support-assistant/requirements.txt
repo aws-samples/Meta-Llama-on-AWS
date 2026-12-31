@@ -1,5 +1,6 @@
-strands-agents==1.7.0
-strands-agents-tools
+strands-agents==1.72.0
+mcp>=1.30.0,<2
+strands-agents-tools>=0.2.0,<0.9
 requests
 PyYAML
 google-api-python-client

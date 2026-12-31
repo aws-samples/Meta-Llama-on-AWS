@@ -11,8 +11,8 @@ from multiprocessing import Pool
 from sklearn.model_selection import train_test_split
 
 from datasets import load_dataset
-from transformers import AutoTokenizer, TrainingArguments
-from trl.commands.cli_utils import TrlParser
+from transformers import AutoTokenizer
+from trl import TrlParser
 from transformers import (
     AutoModelForCausalLM,
     AutoTokenizer,
@@ -22,7 +22,7 @@ from transformers import (
 from peft import LoraConfig
 
 
-from trl import SFTTrainer
+from trl import SFTConfig, SFTTrainer
 
 # Comment in if you want to use the Llama 3 instruct template but make sure to add modules_to_save
 # LLAMA_3_CHAT_TEMPLATE="{% set loop_messages = messages %}{% for message in loop_messages %}{% set content = '<|start_header_id|>' + message['role'] + '<|end_header_id|>\n\n'+ message['content'] | trim + '<|eot_id|>' %}{% if loop.index0 == 0 %}{% set content = bos_token + content %}{% endif %}{{ content }}{% endfor %}{% if add_generation_prompt %}{{ '<|start_header_id|>assistant<|end_header_id|>\n\n' }}{% endif %}"
@@ -120,8 +120,8 @@ def merge_and_save_model(model_id, adapter_dir, output_dir):
     os.makedirs(output_dir, exist_ok=True)
 
     print(f"Saving the newly created merged model to {output_dir}")
-    model.save_pretrained(output_dir, safe_serialization=True)
-    base_model.save_pretrained(output_dir, safe_serialization=True)
+    model.save_pretrained(output_dir)
+    base_model.save_pretrained(output_dir)
     base_model.config.save_pretrained(output_dir)    
 
     print("Model artifacts saved and packaged successfully.")
@@ -197,7 +197,7 @@ def training_function(script_args, training_args):
         script_args.model_id,
         #quantization_config=quantization_config,
         attn_implementation="flash_attention_2",
-        torch_dtype=torch_dtype,
+        dtype=torch_dtype,
         use_cache=(
             False if training_args.gradient_checkpointing else True
         ),  # this is needed for gradient checkpointing
@@ -224,20 +224,16 @@ def training_function(script_args, training_args):
     ################
     # Training
     ################
+    training_args.max_length = script_args.max_seq_length
+    training_args.dataset_text_field = "text"
+    training_args.packing = True
     trainer = SFTTrainer(
         model=model,
         args=training_args,
         train_dataset=train_dataset,
-        dataset_text_field="text",
         eval_dataset=test_dataset,
         peft_config=peft_config,
-        max_seq_length=script_args.max_seq_length,
-        tokenizer=tokenizer,
-        packing=True,
-        dataset_kwargs={
-            "add_special_tokens": False,  # We template with special tokens
-            "append_concat_token": False,  # No need to add additional separator token
-        },
+        processing_class=tokenizer,
     )
     if trainer.accelerator.is_main_process:
         trainer.model.print_trainable_parameters()
@@ -272,7 +268,7 @@ def training_function(script_args, training_args):
 
 
 if __name__ == "__main__":
-    parser = TrlParser((ScriptArguments, TrainingArguments))
+    parser = TrlParser((ScriptArguments, SFTConfig))
     script_args, training_args = parser.parse_args_and_config()
 
     # set use reentrant to False

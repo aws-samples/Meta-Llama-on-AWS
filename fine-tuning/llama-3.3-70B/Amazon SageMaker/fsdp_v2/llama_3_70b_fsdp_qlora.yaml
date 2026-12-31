@@ -33,8 +33,8 @@ save_strategy: epoch
 eval_strategy: epoch 
 # max gradient norm
 max_grad_norm: 0.3 
-# warmup ratio
-warmup_ratio: 0.03 
+# warmup steps (values below 1 are a ratio of total steps)
+warmup_steps: 0.03 
 #use bfloat16 precision
 bf16: true 
 # use tf32 precision

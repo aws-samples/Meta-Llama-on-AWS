@@ -14,11 +14,11 @@
     "@types/node": "^20.11.0",
     "ts-node": "^10.9.2",
     "typescript": "^5.3.3",
-    "aws-cdk": "^2.177.0"
+    "aws-cdk": "^2.1153.0"
   },
   "dependencies": {
-    "aws-cdk-lib": "^2.177.0",
-    "constructs": "^10.3.0",
+    "aws-cdk-lib": "^2.260.0",
+    "constructs": "^10.5.0",
     "source-map-support": "^0.5.21"
   }
 }
